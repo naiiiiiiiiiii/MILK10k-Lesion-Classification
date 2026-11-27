@@ -1,27 +1,48 @@
-import sys
-import os
-import numpy as np
+"""
+test_pipeline.py
+----------------
+Automated unit test suite verifying end-to-end prediction and submission compliance.
+"""
 
-# Ensure Python can locate the src directory
-sys.path.append(os.path.abspath(os.path.dirname(__file__)))
+import unittest
+from pathlib import Path
+import pandas as pd
+from m5_final.predict import predict, CLASSES
 
-from src.preprocessing import preprocess_image, process_image_batch
 
-print("--- TESTING PREPROCESSING MODULE ---")
+class TestMILK10kPipeline(unittest.TestCase):
 
-# 1. Test single synthetic image preprocessing
-dummy_img = np.random.randint(0, 256, (300, 300, 3), dtype=np.uint8)
-processed_img, meta = preprocess_image(dummy_img, target_size=(224, 224), norm_type='z_score')
+    def test_predict_format(self):
+        root = Path(__file__).resolve().parent
+        sample_img = root / "data" / "milk10k" / "images" / "ISIC_0089407.jpg"
 
-print(f"Original shape: (300, 300, 3)")
-print(f"Processed shape: {processed_img.shape}")
-print(f"Processed min/max: {meta['min']:.2f} / {meta['max']:.2f}")
-print(f"Norm type: {meta['norm_type']}")
+        if not sample_img.exists():
+            imgs = list((root / "data" / "milk10k" / "images").rglob("*.jpg"))
+            if not imgs:
+                self.skipTest("No test image found on disk.")
+            sample_img = imgs[0]
 
-# 2. Test batch processing
-dummy_batch = [dummy_img, dummy_img]
-batch_array, skipped = process_image_batch(dummy_batch, target_size=(224, 224))
-print(f"Batch array shape: {batch_array.shape}")
-print(f"Skipped files count: {len(skipped)}")
+        res = predict(sample_img)
+        self.assertIsInstance(res, dict)
+        self.assertEqual(list(res.keys()), CLASSES)
+        self.assertTrue(all(isinstance(v, float) for v in res.values()))
+        self.assertTrue(all(0.0 <= v <= 1.0 for v in res.values()))
+        self.assertAlmostEqual(sum(res.values()), 1.0, places=3)
 
-print("\nSuccess! Preprocessing module is working.")
+    def test_submission_assertions(self):
+        root = Path(__file__).resolve().parent
+        sub_path = root / "m5_final" / "submission.csv"
+
+        if not sub_path.exists():
+            self.skipTest("submission.csv not yet generated.")
+
+        sub = pd.read_csv(sub_path)
+        self.assertEqual(list(sub.columns), ["lesion_id"] + CLASSES)
+        self.assertEqual(len(sub), 479)
+        self.assertTrue(sub["lesion_id"].is_unique)
+        self.assertEqual(sub[CLASSES].isna().sum().sum(), 0)
+        self.assertTrue(((sub[CLASSES] >= 0.0) & (sub[CLASSES] <= 1.0)).all().all())
+
+
+if __name__ == "__main__":
+    unittest.main()

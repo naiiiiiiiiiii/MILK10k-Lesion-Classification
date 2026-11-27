@@ -166,3 +166,42 @@ so a reader can get the story without digging through notebooks.
 
 For full detail, figures, and the quantitative audits behind each
 decision above, see `reports/milestone1_report.md`.
+
+# MILK10k lesion classification: M4 + M5 (final submission)
+
+## Layout (add to your existing repo)
+```
+src/pipeline.py              shared code: data, transforms, models, training, metrics, calibration
+m4_best_model/run_m4.py      M4: ResNet-18 vs ViT-B/16, error analysis, fairness, scoreboard
+m5_final/train_11class.py    M5: 11-class model of the winning architecture
+m5_final/predict.py          predict(image_path) -> class probabilities
+m5_final/make_submission.py  submission.csv for the ISIC leaderboard (+ the 4 format checks)
+model_card.md                fill in the [brackets] with your numbers
+```
+Existing folders (splits/, data/, notebooks/, outputs/) are used as they are.
+
+## Reproduce
+```bash
+pip install -r requirements.txt
+python m4_best_model/run_m4.py                       # ~30-60 min on an Apple-silicon laptop; resumable
+python m5_final/train_11class.py                     # uses the M4 winner automatically
+python m5_final/make_submission.py --test-dir MILK10k_Test_Input --metadata MILK10k_Test_Metadata.csv
+python m5_final/predict.py some_image.jpg
+```
+Quick first run (to test the pipeline / get a first leaderboard file early):
+`python m4_best_model/run_m4.py --specs resnet18:frozen vit_b_16:frozen`, then
+`python m5_final/train_11class.py --arch resnet18 --mode frozen`.
+
+## Outputs to put in the report
+| Report section | File |
+|---|---|
+| Scoreboard M2 → M4 | `m4_best_model/outputs/scoreboard_3c.csv`, `m4_best_model/figures/scoreboard_3c.png` |
+| Error analysis | `figures/confusion_matrix_test_3c.png`, `figures/misclassified_3c.png`, `outputs/errors_vs_correct_stats_3c.csv` |
+| Fairness | `outputs/fairness_3c.csv`, `figures/fairness_3c.png` |
+| 11-class + leaderboard | `m5_final/report_11class.json`, `per_class_test_11class.csv`, `submission.csv`, your screenshot as `m5_final/leaderboard.png` |
+
+## Honest-evaluation rules built in
+* lesion-level splits (asserted disjoint), one dermoscopic image per lesion
+* model/threshold/TTA choices use VALIDATION only; the test split is scored once per model
+* identical image loader + ImageNet normalisation in training, evaluation, predict() and submission
+

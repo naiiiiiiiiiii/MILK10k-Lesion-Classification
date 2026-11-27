@@ -242,3 +242,6 @@ session_07_cnns/_output/
 session_07_cnns/_output/
 outputs/session_07_hw/*.pt
 outputs/session_07_hw/*.npy
+venv/
+data/milk10k/images/
+m5_final/_cache/
